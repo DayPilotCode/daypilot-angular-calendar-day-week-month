@@ -1,6 +1,7 @@
-import {Component, ViewChild, AfterViewInit} from "@angular/core";
+import {Component, ViewChild, AfterViewInit, signal} from "@angular/core";
 import {
   DayPilot,
+  DayPilotModule,
   DayPilotCalendarComponent,
   DayPilotMonthComponent,
   DayPilotNavigatorComponent
@@ -9,17 +10,20 @@ import {DataService} from "./data.service";
 
 @Component({
   selector: 'calendar-component',
-  standalone: false,
+  standalone: true,
+  imports: [DayPilotModule],
+  providers: [DataService],
   template: `
     <div class="container">
       <div class="navigator">
-        <daypilot-navigator [config]="configNavigator" [events]="events" [(date)]="date" (dateChange)="changeDate($event)" #navigator></daypilot-navigator>
+        <daypilot-navigator [config]="configNavigator" [events]="events" [(date)]="date"
+                            (dateChange)="changeDate($event)" #navigator></daypilot-navigator>
       </div>
       <div class="content">
         <div class="buttons">
-        <button (click)="viewDay()" [class]="this.configNavigator.selectMode == 'Day' ? 'selected' : ''">Day</button>
-        <button (click)="viewWeek()" [class]="this.configNavigator.selectMode == 'Week' ? 'selected' : ''">Week</button>
-        <button (click)="viewMonth()" [class]="this.configNavigator.selectMode == 'Month' ? 'selected' : ''">Month</button>
+          <button (click)="viewDay()" [class.selected]="configNavigator().selectMode === 'Day'">Day</button>
+          <button (click)="viewWeek()" [class.selected]="configNavigator().selectMode === 'Week'">Week</button>
+          <button (click)="viewMonth()" [class.selected]="configNavigator().selectMode === 'Month'">Month</button>
         </div>
 
         <daypilot-calendar [config]="configDay" [events]="events" #day></daypilot-calendar>
@@ -27,7 +31,6 @@ import {DataService} from "./data.service";
         <daypilot-month [config]="configMonth" [events]="events" #month></daypilot-month>
       </div>
     </div>
-
   `,
   styles: [`
     .container {
@@ -59,7 +62,7 @@ import {DataService} from "./data.service";
       cursor: pointer;
       margin-right: 1px;
       transition: all 0.2s;
-      box-shadow: 0 4px 6px rgba(0,0,0,0.08);
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.08);
       box-sizing: border-box;
     }
 
@@ -69,7 +72,7 @@ import {DataService} from "./data.service";
 
     button.selected {
       background-color: #1c4587;
-      box-shadow: 0 3px 5px rgba(0,0,0,0.1);
+      box-shadow: 0 3px 5px rgba(0, 0, 0, 0.1);
     }
 
     button:first-child {
@@ -84,11 +87,11 @@ import {DataService} from "./data.service";
 
     button:hover {
       background-color: #2f66c4;
-      box-shadow: 0 5px 7px rgba(0,0,0,0.1);
+      box-shadow: 0 5px 7px rgba(0, 0, 0, 0.1);
     }
 
     button:active {
-      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
     }
 
   `]
@@ -100,9 +103,9 @@ export class CalendarComponent implements AfterViewInit {
   @ViewChild("month") month!: DayPilotMonthComponent;
   @ViewChild("navigator") nav!: DayPilotNavigatorComponent;
 
-  events: DayPilot.EventData[] = [];
-
   date = DayPilot.Date.today();
+
+  events = signal<DayPilot.EventData[]>([]);
 
   contextMenu = new DayPilot.Menu({
     items: [
@@ -122,7 +125,9 @@ export class CalendarComponent implements AfterViewInit {
 
           const modal = await DayPilot.Modal.prompt("Edit event text:", event.data.text);
           dp.clearSelection();
-          if (!modal.result) { return; }
+          if (!modal.result) {
+            return;
+          }
           event.data.text = modal.result;
           dp.events.update(event);
         }
@@ -183,48 +188,44 @@ export class CalendarComponent implements AfterViewInit {
     ]
   });
 
-  configNavigator: DayPilot.NavigatorConfig = {
+  configNavigator = signal<DayPilot.NavigatorConfig>({
     showMonths: 3,
     cellWidth: 25,
     cellHeight: 25,
     onVisibleRangeChanged: args => {
       this.loadEvents();
     }
-  };
-
-  selectTomorrow() {
-    this.date = DayPilot.Date.today().addDays(1);
-  }
+  });
 
   changeDate(date: DayPilot.Date): void {
-    this.configDay.startDate = date;
-    this.configWeek.startDate = date;
-    this.configMonth.startDate = date;
+    this.configDay.update(cfg => ({...cfg, startDate: date}));
+    this.configWeek.update(cfg => ({...cfg, startDate: date}));
+    this.configMonth.update(cfg => ({...cfg, startDate: date}));
   }
 
-  configDay: DayPilot.CalendarConfig = {
+  configDay = signal<DayPilot.CalendarConfig>({
     durationBarVisible: false,
     contextMenu: this.contextMenu,
     onTimeRangeSelected: this.onTimeRangeSelected.bind(this),
     onBeforeEventRender: this.onBeforeEventRender.bind(this),
     onEventClick: this.onEventClick.bind(this),
-  };
+  });
 
-  configWeek: DayPilot.CalendarConfig = {
+  configWeek = signal<DayPilot.CalendarConfig>({
     viewType: "Week",
     durationBarVisible: false,
     contextMenu: this.contextMenu,
     onTimeRangeSelected: this.onTimeRangeSelected.bind(this),
     onBeforeEventRender: this.onBeforeEventRender.bind(this),
     onEventClick: this.onEventClick.bind(this),
-  };
+  });
 
-  configMonth: DayPilot.MonthConfig = {
+  configMonth = signal<DayPilot.MonthConfig>({
     contextMenu: this.contextMenu,
     eventBarVisible: false,
     onTimeRangeSelected: this.onTimeRangeSelected.bind(this),
     onEventClick: this.onEventClick.bind(this),
-  };
+  });
 
   constructor(private ds: DataService) {
     this.viewWeek();
@@ -238,75 +239,78 @@ export class CalendarComponent implements AfterViewInit {
     const from = this.nav.control.visibleStart();
     const to = this.nav.control.visibleEnd();
     this.ds.getEvents(from, to).subscribe(result => {
-      this.events = result;
+      this.events.set(result);
     });
   }
 
-  viewDay():void {
-    this.configNavigator.selectMode = "Day";
-    this.configDay.visible = true;
-    this.configWeek.visible = false;
-    this.configMonth.visible = false;
+  viewDay(): void {
+    this.configNavigator.update(c => ({...c, selectMode: "Day"}));
+    this.configDay.update(c => ({...c, visible: true}));
+    this.configWeek.update(c => ({...c, visible: false}));
+    this.configMonth.update(c => ({...c, visible: false}));
   }
 
-  viewWeek():void {
-    this.configNavigator.selectMode = "Week";
-    this.configDay.visible = false;
-    this.configWeek.visible = true;
-    this.configMonth.visible = false;
+  viewWeek(): void {
+    this.configNavigator.update(c => ({...c, selectMode: "Week"}));
+    this.configDay.update(c => ({...c, visible: false}));
+    this.configWeek.update(c => ({...c, visible: true}));
+    this.configMonth.update(c => ({...c, visible: false}));
+
   }
 
-  viewMonth():void {
-    this.configNavigator.selectMode = "Month";
-    this.configDay.visible = false;
-    this.configWeek.visible = false;
-    this.configMonth.visible = true;
+  viewMonth(): void {
+    this.configNavigator.update(c => ({...c, selectMode: "Month"}));
+    this.configDay.update(c => ({...c, visible: false}));
+    this.configWeek.update(c => ({...c, visible: false}));
+    this.configMonth.update(c => ({...c, visible: true}));
   }
 
   onBeforeEventRender(args: any) {
-      const dp = args.control;
-      args.data.areas = [
-        {
-          top: 3,
-          right: 3,
-          width: 20,
-          height: 20,
-          symbol: "/icons/daypilot.svg#minichevron-down-2",
-          fontColor: "#fff",
-          toolTip: "Show context menu",
-          action: "ContextMenu",
-        },
-        {
-          top: 3,
-          right: 25,
-          width: 20,
-          height: 20,
-          symbol: "/icons/daypilot.svg#x-circle",
-          fontColor: "#fff",
-          action: "None",
-          toolTip: "Delete event",
-          onClick: async (args: any)   => {
-            dp.events.remove(args.source);
-          }
-        }
-      ];
-
-      args.data.areas.push({
-        bottom: 5,
-        left: 5,
-        width: 36,
-        height: 36,
+    const dp = args.control;
+    args.data.areas = [
+      {
+        top: 3,
+        right: 3,
+        width: 20,
+        height: 20,
+        symbol: "/icons/daypilot.svg#minichevron-down-2",
+        fontColor: "#fff",
+        toolTip: "Show context menu",
+        action: "ContextMenu",
+      },
+      {
+        top: 3,
+        right: 25,
+        width: 20,
+        height: 20,
+        symbol: "/icons/daypilot.svg#x-circle",
+        fontColor: "#fff",
         action: "None",
-        image: `https://picsum.photos/36/36?random=${args.data.id}`,
-        style: "border-radius: 50%; border: 2px solid #fff; overflow: hidden;",
-      });
+        toolTip: "Delete event",
+        onClick: async (args: any) => {
+          dp.events.remove(args.source);
+        }
+      }
+    ];
+
+    args.data.areas.push({
+      bottom: 5,
+      left: 5,
+      width: 36,
+      height: 36,
+      action: "None",
+      image: `https://picsum.photos/36/36?random=${args.data.id}`,
+      style: "border-radius: 50%; border: 2px solid #fff; overflow: hidden;",
+    });
   }
 
   async onTimeRangeSelected(args: any) {
     const modal = await DayPilot.Modal.prompt("Create a new event:", "Event 1");
     const dp = args.control;
     dp.clearSelection();
-    if (!modal.result) { return; }
+    if (!modal.result) {
+      return;
+    }
     dp.events.add(new DayPilot.Event({
       start: args.start,
       end: args.end,
@@ -335,7 +339,6 @@ export class CalendarComponent implements AfterViewInit {
 
     dp.events.update(modal.result);
   }
-
 
 }
 

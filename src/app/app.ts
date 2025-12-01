@@ -1,12 +1,10 @@
-import { Component } from '@angular/core';
+import { Component, signal } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
-import {CommonModule} from '@angular/common';
-import {CalendarComponent} from './calendar/calendar.component';
-import {CalendarModule} from './calendar/calendar.module';
+import { CalendarComponent } from './calendar/calendar.component';
 
 @Component({
   selector: 'app-root',
-  imports: [CommonModule, CalendarModule],
+  imports: [CalendarComponent],
   templateUrl: './app.html',
   styleUrl: './app.css'
 })
